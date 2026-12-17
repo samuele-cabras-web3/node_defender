@@ -1,92 +1,79 @@
-import pygame
+from preprocess import pygame, screen, screen_rect, clock
+from actors import Player
+import random
 
-pygame.init()
-
-screen = pygame.display.set_mode(
-    (800, 600)
-    )
-screen_rect = screen.get_rect()
-clock = pygame.time.Clock()
-
+# Global variables
 running = True
-fps = 60 # frames for secons
+fps = 60 # frames for second
 dt = 0 # frames speed
 
-player_pos = pygame.Vector2(
-    (screen.get_width() / 2,screen.get_height() / 2)
-) # center of the screen point type in a tuple
-player_dir = pygame.Vector2(
-    0,0
-) # no tuple because it's stores direction
-player_speed = 300 # pixels for second
-player_radius = 90
+player = Player(screen.get_width() / 2, screen.get_height() / 2)
 
-player_surface = pygame.Surface(
-    (player_radius*2, player_radius*2), # 180 x 180
-    pygame.SRCALPHA # surface will be transparent
-)
-player_rect = player_surface.get_rect() # reference
+bullets = pygame.sprite.Group()
 
-pygame.draw.circle(
-        player_surface, #background
-        "white",
-        (player_radius, player_radius), # center of surface
-        radius=player_radius # pixels
-)
-     
+NUM_STARS = 80
+stars = [
+    {
+        "x": random.randint(0, screen_rect.width),
+        "y": random.randint(0, screen_rect.height),
+        "speed": random.uniform(60, 220),
+        "size": random.choice([1, 2, 2])
+    }
+    for _ in range(NUM_STARS)
+]
+
 while running:
+    # Normal keyboard click events
+    keys = pygame.key.get_pressed()
+
+    
+
+    if player.fire_timer <= 0:
+        player.shoot(bullets)
+        player.fire_timer = player.fire_cooldown
+
+        
+    
+    if keys[pygame.K_ESCAPE]:
+        running = False
+        
+    # Let's Listen Global Window Events
     for event in pygame.event.get():
+        # window x is clicked
         if event.type == pygame.QUIT:
             running = False
 
-    screen.fill("blue")
+    dt = clock.tick(fps) / 1000 # tempo trascorso in quel frame in secinds
+    
+    screen.fill((0, 0, 0))
+
+    for star in stars:
+        star["y"] += star["speed"] * dt
+        if star["y"] > screen.get_height():
+            star["y"] = 0
+            star["x"] = random.randint(0, screen.get_width())
+
+        pygame.draw.circle(
+            screen,
+            (220, 220, 235),
+            (int(star["x"]), int(star["y"])),
+            star["size"],
+        )
 
     # Game code start
+    bullets.update(dt, screen_rect)
+    player.update(dt, keys, screen_rect)
 
-    # draw the player
+    # draw the player_surface on sreen like sticky notes
     screen.blit(
-        player_surface, player_rect
+        player.image, player.rect
     )
 
-    # Normal keyboard click events
-    keys = pygame.key.get_pressed()
-    
-    # reset the direction
-    player_dir.x, player_dir.y = 0, 0
-    
-
-    if keys[pygame.K_LEFT]:
-        player_dir.x =  -1
-    if keys[pygame.K_RIGHT]:
-        player_dir.x = 1
-    if keys[pygame.K_UP]:
-        player_dir.y = -1
-    if keys[pygame.K_DOWN]:
-        player_dir.y = 1
-    
-    if player_dir.magnitude_squared() > 0: 
-        player_dir = player_dir.normalize() # unitless
-    player_pos += player_speed * player_dir * dt
-
-    player_rect.center = (
-        player_pos.x,
-        player_pos.y
-    ) # change position of center of rect
-
-    # doesn't allow to go outside of boundary rect passed
-    player_rect.clamp_ip(
-        screen_rect
-    )
-
-    player_pos.update(
-        player_rect.center
-    )
-    if keys[pygame.K_ESCAPE]:
-        running = False
 
     #Game code end
 
+    bullets.draw(screen)
     pygame.display.flip()
-    dt = clock.tick(fps) / 1000 # tempo trascorso in quel frame in secinds
+    
 
 pygame.quit()
